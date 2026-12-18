@@ -19,7 +19,7 @@ No physical locks, Home Front Command services or real city infrastructure are c
 | `database.py` | SQLite helper functions |
 | `main_gui.py` | Main GUI: shelters status, lock controls, Info/Warning/Alarm log |
 
-*(The emulators, Data Manager and GUI are added in the next development stages.)*
+*(The Data Manager, database and GUI are added in the next development stages.)*
 
 ## Technologies
 Python 3.14, paho-mqtt 2.2.0, PyQt5 5.15.11, SQLite (`sqlite3`), JSON.
@@ -36,3 +36,11 @@ Stage 1 – broker connection:
 python test_connection.py
 ```
 Expected output: `TEST PASSED: message sent and received through the broker`
+
+Stage 2 – emulators:
+```
+start_all.bat
+```
+Opens 5 windows: BUTTON, RELAY x2, BATTERY x2. Watch the messages with any MQTT monitor
+(for example the Assignment A3 Monitor GUI) subscribed to `smart_shelter/6518/#`, and test a lock
+by publishing `{"command": "UNLOCK"}` to `smart_shelter/6518/shelter_01/lock/cmd`.
