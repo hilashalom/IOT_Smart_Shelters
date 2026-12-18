@@ -44,3 +44,10 @@ start_all.bat
 Opens 5 windows: BUTTON, RELAY x2, BATTERY x2. Watch the messages with any MQTT monitor
 (for example the Assignment A3 Monitor GUI) subscribed to `smart_shelter/6518/#`, and test a lock
 by publishing `{"command": "UNLOCK"}` to `smart_shelter/6518/shelter_01/lock/cmd`.
+
+Stage 3 – database:
+```
+python test_database.py
+```
+Creates a separate test database, writes 2 battery readings and 2 events, reads them back and
+deletes the test file. Expected output ends with: `TEST PASSED: database works`
