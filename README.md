@@ -19,7 +19,58 @@ No physical locks, Home Front Command services or real city infrastructure are c
 | `database.py` | SQLite helper functions |
 | `main_gui.py` | Main GUI: shelters status, lock controls, Info/Warning/Alarm log |
 
-*(The Data Manager, database and GUI are added in the next development stages.)*
+| `start_all.bat` | Starts the whole system on Windows |
+| `test_*.py` | Tests of the development stages |
+
+## Architecture
+```
+ BUTTON ──emergency/event──►┌──────────────┐──lock/cmd──► RELAY shelter_01 / shelter_02
+ RELAY  ──lock/sts─────────►│ Data Manager │──events───► Main GUI
+ BATTERY──battery/sts──────►│              │──────────► SQLite (smart_shelter.db)
+ Main GUI ──control/request►└──────────────┘
+          (all messages go through the MQTT broker, as JSON)
+```
+The Main GUI also listens to `lock/sts`, `battery/sts` and `emergency/event` to show the live status.
+The GUI never sends commands to the locks: it sends a request, and the Data Manager decides.
+
+## MQTT topics (prefix `smart_shelter/6518/`)
+| Topic | From → To | Example |
+|---|---|---|
+| `emergency/event` | BUTTON → Manager, GUI | `{"event": "EMERGENCY"}` / `{"event": "CLEAR"}` |
+| `shelter_0X/lock/cmd` | Manager → RELAY | `{"command": "UNLOCK"}` |
+| `shelter_0X/lock/sts` | RELAY → Manager, GUI | `{"status": "UNLOCKED"}` |
+| `shelter_0X/battery/sts` | BATTERY → Manager, GUI | `{"voltage": 12.4}` |
+| `control/request` | GUI → Manager | `{"action": "LOCK", "shelter_id": "ALL"}` |
+| `events` | Manager → GUI | `{"level": "WARNING", "shelter_id": "shelter_01", "message": "..."}` |
+
+No message is retained.
+
+## Data Manager rules
+| Received | Action |
+|---|---|
+| EMERGENCY | ALARM + UNLOCK to all shelters |
+| CLEAR | INFO "Emergency ended" (the shelters are not locked automatically) |
+| New lock status | INFO "Shelter locked / unlocked" |
+| LOCKED during an emergency | WARNING + UNLOCK again |
+| GUI UNLOCK | UNLOCK |
+| GUI LOCK | LOCK in normal mode; rejected with WARNING during an emergency |
+| Battery ≥ 11.5 V / 10.5–11.5 V / < 10.5 V | NORMAL / LOW → WARNING / CRITICAL → ALARM (an event only when the level changes) |
+
+## Database (`smart_shelter.db`)
+- `battery_readings(id, shelter_id, timestamp, voltage)` – every battery reading
+- `events(id, timestamp, shelter_id, level, message)` – every INFO / WARNING / ALARM event
+
+## Run
+```
+.\start_all.bat
+```
+Before starting, close all the windows of a previous run (including the black console windows),
+otherwise two Data Managers will save every message twice.
+
+## Limitations
+- The public broker has no authentication.
+- The simulation does not check that a door was physically opened.
+- A real system would need security, backup and manual emergency opening.
 
 ## Technologies
 Python 3.14, paho-mqtt 2.2.0, PyQt5 5.15.11, SQLite (`sqlite3`), JSON.
