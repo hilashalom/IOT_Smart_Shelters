@@ -70,3 +70,20 @@ status, the emergency button turns the system status to EMERGENCY and opens both
 Lock All is rejected during an emergency, and a low "Set voltage" value shows a WARNING / ALARM.
 Note: the GUI shows "Unknown" for a lock until the RELAY reports its status, so start the GUI
 before the RELAY windows (start_all.bat already does this).
+
+Stage 6 – integration test (the demo scenarios):
+
+Routine:
+1. Run `.\start_all.bat`. The locks show Unknown, then LOCKED. Voltages update every 5 seconds.
+2. Main GUI: Unlock shelter_01, then Lock shelter_01 -> two INFO events.
+3. BATTERY shelter_02: Set voltage 11.2 -> WARNING, 10.3 -> ALARM, 12.5 -> INFO "Battery back to normal".
+
+Emergency:
+4. Press the BUTTON -> ALARM, both locks UNLOCKED (green), system status EMERGENCY.
+5. Main GUI: Lock shelter_01 -> WARNING "Lock rejected during emergency", the lock stays open.
+6. Press the BUTTON again -> INFO "Emergency ended", the locks stay open.
+7. Check the database (in a new PowerShell window, in the project folder):
+```
+python -c "import database; [print(r) for r in database.get_last_events(20)]"
+python -c "import database; [print(r) for r in database.get_last_battery_readings(5)]"
+```
