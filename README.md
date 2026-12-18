@@ -51,3 +51,11 @@ python test_database.py
 ```
 Creates a separate test database, writes 2 battery readings and 2 events, reads them back and
 deletes the test file. Expected output ends with: `TEST PASSED: database works`
+
+Stage 4 – Data Manager:
+```
+python test_data_manager.py
+```
+Checks every Manager rule without a broker (a fake MQTT client and a separate test database).
+Expected output ends with: `TEST PASSED: data manager rules work`.
+To run the full system so far: `start_all.bat` (now also opens the Data Manager console window).

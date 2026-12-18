@@ -1,0 +1,128 @@
+# test_data_manager.py
+# Stage 4 test: checks every rule of the Data Manager WITHOUT a broker.
+# Instead of the real MQTT client we use a small fake client that only
+# remembers what the Manager publishes. A separate test database is used.
+# Run: python test_data_manager.py
+
+import os
+import database
+from data_manager import DataManager
+from mqtt_init import (emergency_topic, control_topic, events_topic,
+                       lock_cmd_topic, lock_sts_topic, battery_sts_topic)
+
+
+class FakeMqttClient():
+    """Remembers the published messages instead of sending them."""
+
+    def __init__(self):
+        self.sent = []
+
+    def publish_json(self, topic, data, qos=1):
+        self.sent.append((topic, data))
+
+
+test_db = "test_manager.db"
+if os.path.exists(test_db):
+    os.remove(test_db)
+database.init_db(test_db)
+
+mc = FakeMqttClient()
+manager = DataManager(mc, test_db)
+results = []
+
+
+def receive(topic, data):
+    """Simulate a message from the broker and return what the Manager sent."""
+    mc.sent = []
+    manager.on_message(topic, data)
+    return mc.sent
+
+
+def commands(sent):
+    return [(t.split("/")[2], d["command"]) for t, d in sent if t.endswith("/lock/cmd")]
+
+
+def events(sent):
+    return [(d["level"], d["shelter_id"], d["message"]) for t, d in sent if t == events_topic]
+
+
+def check(name, condition):
+    results.append(condition)
+    print("PASS" if condition else "FAIL", "-", name)
+
+
+# 1. Lock reports at start-up
+sent = receive(lock_sts_topic("shelter_01"), {"status": "LOCKED"})
+check("first lock report -> INFO", events(sent) == [("INFO", "shelter_01", "Shelter locked")])
+sent = receive(lock_sts_topic("shelter_01"), {"status": "LOCKED"})
+check("same lock report again -> nothing", sent == [])
+
+# 2. GUI requests in normal mode
+sent = receive(control_topic, {"action": "UNLOCK", "shelter_id": "shelter_01"})
+check("GUI UNLOCK shelter_01 -> UNLOCK command", commands(sent) == [("shelter_01", "UNLOCK")])
+sent = receive(control_topic, {"action": "LOCK", "shelter_id": "ALL"})
+check("GUI LOCK ALL (normal) -> LOCK to both",
+      commands(sent) == [("shelter_01", "LOCK"), ("shelter_02", "LOCK")])
+sent = receive(control_topic, {"action": "OPEN", "shelter_id": "shelter_01"})
+check("unknown action -> ignored", sent == [])
+sent = receive(control_topic, {"action": "LOCK", "shelter_id": "shelter_99"})
+check("unknown shelter -> ignored", sent == [])
+
+# 3. Emergency
+sent = receive(emergency_topic, {"event": "EMERGENCY"})
+check("EMERGENCY -> ALARM", events(sent) == [("ALARM", "ALL", "Emergency - unlocking all shelters")])
+check("EMERGENCY -> UNLOCK to both",
+      commands(sent) == [("shelter_01", "UNLOCK"), ("shelter_02", "UNLOCK")])
+sent = receive(emergency_topic, {"event": "EMERGENCY"})
+check("second EMERGENCY (duplicate) -> nothing", sent == [])
+
+sent = receive(lock_sts_topic("shelter_01"), {"status": "UNLOCKED"})
+check("lock became UNLOCKED -> INFO", events(sent) == [("INFO", "shelter_01", "Shelter unlocked")])
+
+sent = receive(control_topic, {"action": "LOCK", "shelter_id": "shelter_01"})
+check("GUI LOCK during emergency -> rejected, WARNING",
+      commands(sent) == [] and events(sent) == [("WARNING", "shelter_01", "Lock rejected during emergency")])
+
+sent = receive(lock_sts_topic("shelter_02"), {"status": "LOCKED"})
+check("LOCKED during emergency -> WARNING + UNLOCK",
+      commands(sent) == [("shelter_02", "UNLOCK")] and events(sent)[-1][0] == "WARNING")
+
+# 4. End of emergency
+sent = receive(emergency_topic, {"event": "CLEAR"})
+check("CLEAR -> INFO only, no auto-lock",
+      commands(sent) == [] and events(sent) == [("INFO", "ALL", "Emergency ended")])
+sent = receive(control_topic, {"action": "LOCK", "shelter_id": "shelter_01"})
+check("GUI LOCK after CLEAR -> LOCK command", commands(sent) == [("shelter_01", "LOCK")])
+
+# 5. Battery levels
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 12.6})
+check("first NORMAL reading -> no event", sent == [])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 12.5})
+check("NORMAL again -> no event", sent == [])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 11.2})
+check("LOW -> WARNING", [e[0] for e in events(sent)] == ["WARNING"])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 11.1})
+check("LOW again -> no new event", sent == [])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 10.2})
+check("CRITICAL -> ALARM", [e[0] for e in events(sent)] == ["ALARM"])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 12.6})
+check("back to NORMAL -> INFO", [e[0] for e in events(sent)] == ["INFO"])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": "abc"})
+check("bad voltage -> ignored", sent == [])
+
+# 6. Database
+readings = database.get_last_battery_readings(100, test_db)
+saved_events = database.get_last_events(100, test_db)
+check("6 battery readings saved in the DB", len(readings) == 6)
+check("10 events saved in the DB", len(saved_events) == 10)
+print("Last 3 events in the DB:")
+for row in saved_events[:3]:
+    print("  ", row)
+
+os.remove(test_db)
+print()
+print(results.count(True), "of", len(results), "checks passed")
+if all(results):
+    print("TEST PASSED: data manager rules work")
+else:
+    print("TEST FAILED")
