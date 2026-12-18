@@ -39,7 +39,7 @@ Expected output: `TEST PASSED: message sent and received through the broker`
 
 Stage 2 – emulators:
 ```
-start_all.bat
+.\start_all.bat
 ```
 Opens 5 windows: BUTTON, RELAY x2, BATTERY x2. Watch the messages with any MQTT monitor
 (for example the Assignment A3 Monitor GUI) subscribed to `smart_shelter/6518/#`, and test a lock
@@ -58,4 +58,4 @@ python test_data_manager.py
 ```
 Checks every Manager rule without a broker (a fake MQTT client and a separate test database).
 Expected output ends with: `TEST PASSED: data manager rules work`.
-To run the full system so far: `start_all.bat` (now also opens the Data Manager console window).
+To run the full system so far: `.\start_all.bat` (now also opens the Data Manager console window).
