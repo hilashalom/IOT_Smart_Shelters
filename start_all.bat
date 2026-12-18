@@ -1,8 +1,10 @@
 @echo off
-rem Starts all the emulators of the Smart Shelter system (Windows).
-rem The Main GUI will be added in the next stage.
+rem Starts the whole Smart Shelter system (Windows).
+rem The Data Manager and the Main GUI start first, so they receive the
+rem first lock status that each RELAY reports when it connects.
 start "Data Manager" python data_manager.py
-timeout 2
+start "Main GUI" python main_gui.py
+timeout 3
 start "BUTTON" python BUTTON.py
 timeout 2
 start "RELAY shelter_01" python RELAY.py shelter_01

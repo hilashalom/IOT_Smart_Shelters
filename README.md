@@ -59,3 +59,14 @@ python test_data_manager.py
 Checks every Manager rule without a broker (a fake MQTT client and a separate test database).
 Expected output ends with: `TEST PASSED: data manager rules work`.
 To run the full system so far: `.\start_all.bat` (now also opens the Data Manager console window).
+
+Stage 5 – Main GUI:
+```
+.\start_all.bat
+```
+Opens the Data Manager, the Main GUI and the 5 emulator windows. In the Main GUI check: both
+locks show LOCKED, the voltages update every 5 seconds, Unlock / Lock buttons change the lock
+status, the emergency button turns the system status to EMERGENCY and opens both shelters,
+Lock All is rejected during an emergency, and a low "Set voltage" value shows a WARNING / ALARM.
+Note: the GUI shows "Unknown" for a lock until the RELAY reports its status, so start the GUI
+before the RELAY windows (start_all.bat already does this).
