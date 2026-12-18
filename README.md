@@ -1,0 +1,38 @@
+# Smart Shelter – IoT-Based Municipal Emergency Shelter Management System
+
+Final project, course "IoT Software Development for Smart City Environments" (65348), HIT.
+
+An academic simulation of a city control system that **automatically unlocks public
+shelters when a war-time emergency siren is received**, and lets the municipal control
+center monitor the shelter locks and their backup batteries and control them remotely.
+No physical locks, Home Front Command services or real city infrastructure are connected.
+
+## Components
+| File | Role |
+|---|---|
+| `mqtt_init.py` | Settings: broker, topics, shelters, battery thresholds |
+| `mqtt_client.py` | Shared MQTT client class (based on the course `Mqtt_client`) |
+| `BUTTON.py` | Emulator: city emergency button (EMERGENCY / CLEAR) |
+| `RELAY.py` | Emulator: shelter smart lock (LOCK / UNLOCK) |
+| `BATTERY.py` | Emulator: lock backup battery voltage |
+| `data_manager.py` | Collects messages, stores them in SQLite, runs the control logic, sends Info/Warning/Alarm |
+| `database.py` | SQLite helper functions |
+| `main_gui.py` | Main GUI: shelters status, lock controls, Info/Warning/Alarm log |
+
+*(The emulators, Data Manager and GUI are added in the next development stages.)*
+
+## Technologies
+Python 3.14, paho-mqtt 2.2.0, PyQt5 5.15.11, SQLite (`sqlite3`), JSON.
+MQTT broker: public `broker.hivemq.com:1883`, topic prefix `smart_shelter/6518`.
+
+## Installation
+```
+pip install -r requirements.txt
+```
+
+## Tests
+Stage 1 – broker connection:
+```
+python test_connection.py
+```
+Expected output: `TEST PASSED: message sent and received through the broker`

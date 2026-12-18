@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# Local database - created automatically by the Data Manager
+*.db
+# Local secrets (never commit)
+.env
