@@ -17,7 +17,7 @@ No physical locks, Home Front Command services or real city infrastructure are c
 | `BATTERY.py` | Emulator: lock backup battery voltage |
 | `data_manager.py` | Collects messages, stores them in SQLite, runs the control logic, sends Info/Warning/Alarm |
 | `database.py` | SQLite helper functions |
-| `main_gui.py` | Main GUI: shelters status, lock controls, Info/Warning/Alarm log |
+| `main_gui.py` | Main GUI: shelters status, lock controls, Info/Warning/Alarm log, DB history window |
 
 | `start_all.bat` | Starts the whole system on Windows |
 | `test_*.py` | Tests of the development stages |
@@ -133,7 +133,7 @@ Emergency:
 4. Press the BUTTON -> ALARM, both locks UNLOCKED (green), system status EMERGENCY.
 5. Main GUI: Lock shelter_01 -> WARNING "Lock rejected during emergency", the lock stays open.
 6. Press the BUTTON again -> INFO "Emergency ended", the locks stay open.
-7. Check the database (in a new PowerShell window, in the project folder):
+7. Check the database: press "Show DB history" in the Main GUI, or in a new PowerShell window run:
 ```
 python -c "import database; [print(r) for r in database.get_last_events(20)]"
 python -c "import database; [print(r) for r in database.get_last_battery_readings(5)]"

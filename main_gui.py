@@ -11,10 +11,14 @@
 # What it does:
 #   - Lock / Unlock buttons send a REQUEST to the Data Manager
 #     (control/request). The GUI never sends commands to the locks directly.
+#   - "Show DB history" reads the last events from the database (read only,
+#     like the "Show" buttons in the lecturer's SmartHome gui.py).
 #
 # Run: python main_gui.py
 
 import sys
+import sqlite3
+import database
 from datetime import datetime
 from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
@@ -78,6 +82,9 @@ class MainWindow(QMainWindow):
         all_buttons = QHBoxLayout()
         all_buttons.addWidget(lock_all_btn)
         all_buttons.addWidget(unlock_all_btn)
+        history_btn = QPushButton("Show DB history")
+        history_btn.clicked.connect(self.show_db_history)
+        all_buttons.addWidget(history_btn)
 
         # ---- event log ----
         self.eLog = QTextEdit()
@@ -141,6 +148,34 @@ class MainWindow(QMainWindow):
             self.add_log("WARNING", shelter_id, "Not connected - request not sent")
             return
         self.mc.publish_json(control_topic, {"action": action, "shelter_id": shelter_id})
+
+    def show_db_history(self):
+        """Open a window with the last 20 events saved in the database."""
+        try:
+            rows = database.get_last_events(20)
+        except sqlite3.Error as e:
+            QMessageBox.warning(self, "DB history", "Can't read the database: " + str(e))
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("DB history - last 20 events (smart_shelter.db)")
+        dialog.resize(760, 450)
+        table = QTableWidget(len(rows), 4)
+        table.setHorizontalHeaderLabels(["Time", "Shelter", "Level", "Message"])
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        for r, (event_id, time_text, shelter_id, level, message) in enumerate(rows):
+            table.setItem(r, 0, QTableWidgetItem(time_text))
+            table.setItem(r, 1, QTableWidgetItem(shelter_id))
+            level_item = QTableWidgetItem(level)
+            level_item.setForeground(QColor(level_colors.get(level, "black")))
+            table.setItem(r, 2, level_item)
+            table.setItem(r, 3, QTableWidgetItem(message))
+        table.resizeColumnsToContents()
+        table.horizontalHeader().setStretchLastSection(True)
+        layout = QVBoxLayout()
+        layout.addWidget(table)
+        dialog.setLayout(layout)
+        dialog.exec_()
 
     # ---------- MQTT events (run in the GUI thread thanks to the signals) ----------
 
