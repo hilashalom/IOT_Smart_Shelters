@@ -2,6 +2,8 @@
 
 Final project, course "IoT Software Development for Smart City Environments" (65348), HIT.
 
+Team: Hila Shalom, Yam Pilosof, Niv Tzalah. Lecturer: Yury Yurchenko.
+
 An academic simulation of a city control system that **automatically unlocks public
 shelters when a war-time emergency siren is received**, and lets the municipal control
 center monitor the shelter locks and their backup batteries and control them remotely.
