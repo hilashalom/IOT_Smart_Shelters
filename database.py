@@ -44,7 +44,9 @@ def timestamp():
 
 
 def create_connection(db_file=db_name):
-    return sqlite3.connect(db_file)
+    # Wait only 1 second for a locked database (the default is 5). The Manager
+    # handles one message at a time, so a long wait would also delay an emergency.
+    return sqlite3.connect(db_file, timeout=1)
 
 
 def init_db(db_file=db_name):

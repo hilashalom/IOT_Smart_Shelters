@@ -135,6 +135,20 @@ print("Last 3 events in the DB:")
 for row in saved_events[:3]:
     print("  ", row)
 
+# 8. The database is locked by another program
+other_program = database.create_connection(test_db)
+other_program.execute("BEGIN IMMEDIATE")
+sent = receive(emergency_topic, {"event": "EMERGENCY"})
+check("EMERGENCY with a locked database -> UNLOCK to both",
+      commands(sent) == [("shelter_01", "UNLOCK"), ("shelter_02", "UNLOCK")])
+check("EMERGENCY with a locked database -> ALARM", [e[0] for e in events(sent)] == ["ALARM"])
+sent = receive(battery_sts_topic("shelter_01"), {"voltage": 11.2})
+check("LOW with a locked database -> WARNING", [e[0] for e in events(sent)] == ["WARNING"])
+other_program.close()
+receive(emergency_topic, {"event": "CLEAR"})
+check("events are saved again after the lock is gone",
+      database.get_last_events(1, test_db)[0][4] == "Emergency ended")
+
 os.remove(test_db)
 print()
 print(results.count(True), "of", len(results), "checks passed")

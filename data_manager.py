@@ -21,6 +21,10 @@
 #   battery level changed        -> LOW: WARNING, CRITICAL: ALARM, back to NORMAL: INFO
 #   impossible battery voltage   -> ignored, not saved
 #
+# Database errors:
+#   - An error while saving is printed and does not stop the Manager, so the
+#     shelters are unlocked in an emergency even if the event can't be saved.
+#
 # Duplicates and loops:
 #   - A repeated EMERGENCY / CLEAR, lock status or battery level is ignored,
 #     so the same event is not sent again and again.
@@ -30,6 +34,7 @@
 # Run: python data_manager.py   (stop with Ctrl+C)
 
 import time
+import sqlite3
 import database
 from mqtt_init import (emergency_topic, control_topic, events_topic, shelters,
                        lock_cmd_topic, lock_sts_topic, battery_sts_topic,
@@ -62,10 +67,17 @@ class DataManager():
 
     # ---------- helpers ----------
 
+    def save(self, add_row, *values):
+        """Save a row with one of the add functions of database.py. An error is only printed."""
+        try:
+            add_row(*values, self.db_file)
+        except sqlite3.Error as e:
+            print("Not saved to the database:", e)
+
     def send_event(self, level, shelter_id, message):
         """Save an event to the database and send it to the GUI."""
         print(level, shelter_id, message)
-        database.add_event(level, shelter_id, message, self.db_file)
+        self.save(database.add_event, level, shelter_id, message)
         self.mc.publish_json(events_topic, {"level": level,
                                             "shelter_id": shelter_id,
                                             "message": message})
@@ -147,7 +159,7 @@ class DataManager():
         if voltage is None:
             print("Bad battery value ignored:", data)
             return
-        database.add_battery_reading(shelter_id, voltage, self.db_file)
+        self.save(database.add_battery_reading, shelter_id, voltage)
         level = battery_level(voltage)
         old_level = self.battery_level[shelter_id]
         if level == old_level:
