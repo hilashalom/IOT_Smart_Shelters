@@ -149,6 +149,23 @@ receive(emergency_topic, {"event": "CLEAR"})
 check("events are saved again after the lock is gone",
       database.get_last_events(1, test_db)[0][4] == "Emergency ended")
 
+# 9. The Manager restarts
+check("restart after CLEAR -> normal mode", not DataManager(mc, test_db).emergency)
+receive(emergency_topic, {"event": "EMERGENCY"})
+receive(control_topic, {"action": "LOCK", "shelter_id": "ALL"})     # adds one more event for ALL
+manager = DataManager(mc, test_db)
+mc.sent = []
+manager.on_connected()
+check("restart during an emergency -> UNLOCK to both",
+      commands(mc.sent) == [("shelter_01", "UNLOCK"), ("shelter_02", "UNLOCK")])
+sent = receive(control_topic, {"action": "LOCK", "shelter_id": "ALL"})
+check("GUI LOCK after this restart -> rejected",
+      commands(sent) == [] and [e[0] for e in events(sent)] == ["WARNING"])
+receive(emergency_topic, {"event": "CLEAR"})
+mc.sent = []
+DataManager(mc, test_db).on_connected()
+check("restart after the emergency ended -> no commands", mc.sent == [])
+
 os.remove(test_db)
 print()
 print(results.count(True), "of", len(results), "checks passed")

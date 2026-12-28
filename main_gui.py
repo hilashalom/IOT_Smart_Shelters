@@ -27,7 +27,7 @@ from PyQt5.QtGui import QColor
 from mqtt_init import (emergency_topic, control_topic, events_topic, shelters,
                        lock_sts_topic, battery_sts_topic, parse_voltage)
 from mqtt_client import Mqtt_client
-from data_manager import battery_level
+from data_manager import battery_level, emergency_in_database
 from battery_chart import BatteryChart
 
 # Colors used in the window
@@ -53,7 +53,8 @@ class MainWindow(QMainWindow):
         # ---- status line ----
         self.eConnection = QLabel("Connecting...")
         self.eSystemStatus = QLabel()
-        self.show_system_status("NORMAL")
+        # The emergency may have started before this window was opened
+        self.show_system_status("EMERGENCY" if emergency_in_database() else "NORMAL")
 
         # ---- shelters table ----
         self.table = QTableWidget(len(shelters), 6)

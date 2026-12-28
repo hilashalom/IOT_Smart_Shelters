@@ -94,6 +94,15 @@ def get_battery_history(shelter_id, minutes=30, db_file=db_name):
                             (shelter_id, start)).fetchall()
 
 
+def get_last_message(messages, db_file=db_name):
+    """Return whichever of the given messages was saved last, or None."""
+    marks = ", ".join("?" * len(messages))
+    with closing(create_connection(db_file)) as conn:
+        row = conn.execute("SELECT message FROM events WHERE message IN (" + marks + ") "
+                           "ORDER BY id DESC LIMIT 1", messages).fetchone()
+    return row[0] if row else None
+
+
 def get_last_events(count=10, db_file=db_name):
     """Return the newest events as a list of rows (id, timestamp, shelter_id, level, message)."""
     conn = create_connection(db_file)

@@ -25,6 +25,10 @@
 #   - An error while saving is printed and does not stop the Manager, so the
 #     shelters are unlocked in an emergency even if the event can't be saved.
 #
+# Restart during an emergency:
+#   - The Manager finds the emergency in the saved events and unlocks the shelters
+#     again. It stays in emergency until it receives CLEAR.
+#
 # Duplicates and loops:
 #   - A repeated EMERGENCY / CLEAR, lock status or battery level is ignored,
 #     so the same event is not sent again and again.
@@ -42,6 +46,19 @@ from mqtt_init import (emergency_topic, control_topic, events_topic, shelters,
                        parse_voltage)
 from mqtt_client import Mqtt_client
 
+# The events that mark the start and the end of an emergency in the database
+emergency_started = "Emergency - unlocking all shelters"
+emergency_ended = "Emergency ended"
+
+
+def emergency_in_database(db_file=db_name):
+    """Return True if the last emergency in the database has not ended yet."""
+    try:
+        return database.get_last_message((emergency_started, emergency_ended), db_file) == emergency_started
+    except sqlite3.Error as e:
+        print("Can't read the last emergency from the database:", e)
+        return False
+
 
 def battery_level(voltage):
     """Return NORMAL, LOW or CRITICAL for a battery voltage."""
@@ -58,7 +75,7 @@ class DataManager():
         self.mc = mc
         self.db_file = db_file
         # The state of the system, kept in memory
-        self.emergency = False
+        self.emergency = emergency_in_database(db_file)
         self.lock_status = {}      # shelter_id -> "LOCKED" / "UNLOCKED"
         self.battery_level = {}    # shelter_id -> "NORMAL" / "LOW" / "CRITICAL"
         for shelter_id in shelters:
@@ -89,6 +106,14 @@ class DataManager():
 
     # ---------- incoming messages ----------
 
+    def on_connected(self):
+        """Called by Mqtt_client after every connection to the broker."""
+        if self.emergency:
+            # A RELAY may have started, or missed the command, while the Manager was away
+            print("The emergency is still active")
+            for shelter_id in shelters:
+                self.send_command(shelter_id, "UNLOCK")
+
     def on_message(self, topic, data):
         """Called by Mqtt_client for every message. Finds the right handler."""
         if topic == emergency_topic:
@@ -108,7 +133,7 @@ class DataManager():
             if self.emergency:
                 return                      # duplicate, already in emergency
             self.emergency = True
-            self.send_event("ALARM", "ALL", "Emergency - unlocking all shelters")
+            self.send_event("ALARM", "ALL", emergency_started)
             for shelter_id in shelters:
                 self.send_command(shelter_id, "UNLOCK")
         elif event == "CLEAR":
@@ -116,7 +141,7 @@ class DataManager():
                 return                      # duplicate, already normal
             self.emergency = False
             # The shelters stay open; locking them is the operator's decision
-            self.send_event("INFO", "ALL", "Emergency ended")
+            self.send_event("INFO", "ALL", emergency_ended)
         else:
             print("Unknown emergency event ignored:", data)
 
@@ -179,6 +204,7 @@ def main():
     database.init_db()
     mc = Mqtt_client("Manager")
     manager = DataManager(mc)
+    mc.on_connected_to_form = manager.on_connected
     mc.on_message_to_form = manager.on_message
     # The Manager listens to these topics only (not to lock/cmd and events)
     mc.subscribe_to(emergency_topic)
