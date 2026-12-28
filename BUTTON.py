@@ -55,7 +55,9 @@ class ConnectionDock(QDockWidget):
         if not self.mc.connected:
             print("Not connected yet - message was not sent")
             return
-        # Toggle the state: first press = EMERGENCY, second press = CLEAR
+        # Toggle the state: first press = EMERGENCY, second press = CLEAR.
+        # This comes after the connection check, so the window does not show
+        # an emergency that was never sent.
         self.emergency = not self.emergency
         if self.emergency:
             self.mc.publish_json(emergency_topic, {"event": "EMERGENCY"})

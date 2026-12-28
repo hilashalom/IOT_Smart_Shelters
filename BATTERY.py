@@ -104,6 +104,7 @@ class MainWindow(QMainWindow):
     def publish_voltage(self):
         self.voltage = round(self.voltage, 2)
         self.connectionDock.Voltage.setText(str(self.voltage))
+        # QoS 0 is enough here, because the next reading replaces a lost one
         self.mc.publish_json(battery_sts_topic(self.shelter_id), {"voltage": self.voltage}, qos=0)
 
 

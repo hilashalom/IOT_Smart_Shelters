@@ -116,7 +116,8 @@ class DataManager():
         if status != self.lock_status[shelter_id]:
             self.lock_status[shelter_id] = status
             self.send_event("INFO", shelter_id, "Shelter " + status.lower())
-        # During an emergency a shelter must stay open
+        # During an emergency a shelter must stay open. A RELAY that starts now
+        # also reports LOCKED, because every lock starts locked.
         if status == "LOCKED" and self.emergency:
             self.send_event("WARNING", shelter_id,
                             "Shelter locked during emergency - sending UNLOCK")
@@ -158,6 +159,7 @@ class DataManager():
             self.send_event("ALARM", shelter_id,
                             "Battery critical (" + str(voltage) + " V) - lock may fail to unlock")
         elif old_level != "UNKNOWN":
+            # Sent only if there was an earlier reading, so not when the Manager starts
             self.send_event("INFO", shelter_id, "Battery back to normal (" + str(voltage) + " V)")
 
 

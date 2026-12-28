@@ -66,6 +66,8 @@ class MainWindow(QMainWindow):
             self.set_cell(row, COL_LOCK, "Unknown", lock_colors["Unknown"])
             self.set_cell(row, COL_VOLTAGE, "-")
             self.set_cell(row, COL_BATTERY, "-")
+            # s=shelter_id keeps the shelter of this row. Without it, all the
+            # buttons would send the last shelter in the list.
             lock_btn = QPushButton("Lock")
             lock_btn.clicked.connect(lambda checked, s=shelter_id: self.send_request("LOCK", s))
             unlock_btn = QPushButton("Unlock")
@@ -213,6 +215,8 @@ class MainWindow(QMainWindow):
                     voltage = parse_voltage(data.get("voltage"))
                     if voltage is None:
                         return
+                    # The message has only the voltage, so the GUI finds the level
+                    # with the same function as the Manager
                     level = battery_level(voltage)
                     self.set_cell(row, COL_VOLTAGE, str(voltage))
                     self.set_cell(row, COL_BATTERY, level, battery_colors[level])

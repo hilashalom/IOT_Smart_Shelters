@@ -87,6 +87,7 @@ class Mqtt_client():
 
     def publish_json(self, topic, data, qos=1):
         # Commands are never sent as retained messages (retain=False)
+        # because the broker would send an old LOCK again to a RELAY that reconnects.
         if self.connected:
             self.client.publish(topic, json.dumps(data), qos=qos, retain=False)
         else:

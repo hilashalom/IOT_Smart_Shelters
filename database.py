@@ -67,7 +67,7 @@ def add_battery_reading(shelter_id, voltage, db_file=db_name):
 
 
 def add_event(level, shelter_id, message, db_file=db_name):
-    """level is INFO, WARNING or ALARM. shelter_id may be '' for system-wide events."""
+    """level is INFO, WARNING or ALARM. shelter_id is "ALL" for system-wide events."""
     with closing(create_connection(db_file)) as conn:
         conn.execute("INSERT INTO events (timestamp, shelter_id, level, message) VALUES (?, ?, ?, ?)",
                      (timestamp(), shelter_id, level, message))
