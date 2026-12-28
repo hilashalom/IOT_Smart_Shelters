@@ -13,6 +13,7 @@
 #     (control/request). The GUI never sends commands to the locks directly.
 #   - "Show DB history" reads the last events from the database (read only,
 #     like the "Show" buttons in the lecturer's SmartHome gui.py).
+#   - "Show battery history" opens a chart of the battery voltages (battery_chart.py).
 #
 # Run: python main_gui.py
 
@@ -27,6 +28,7 @@ from mqtt_init import (emergency_topic, control_topic, events_topic, shelters,
                        lock_sts_topic, battery_sts_topic)
 from mqtt_client import Mqtt_client
 from data_manager import battery_level
+from battery_chart import BatteryChart
 
 # Colors used in the window
 level_colors = {"INFO": "black", "WARNING": "darkorange", "ALARM": "red"}
@@ -85,6 +87,10 @@ class MainWindow(QMainWindow):
         history_btn = QPushButton("Show DB history")
         history_btn.clicked.connect(self.show_db_history)
         all_buttons.addWidget(history_btn)
+        self.battery_chart = BatteryChart(self)
+        battery_btn = QPushButton("Show battery history")
+        battery_btn.clicked.connect(self.show_battery_history)
+        all_buttons.addWidget(battery_btn)
 
         # ---- event log ----
         self.eLog = QTextEdit()
@@ -176,6 +182,12 @@ class MainWindow(QMainWindow):
         layout.addWidget(table)
         dialog.setLayout(layout)
         dialog.exec_()
+
+    def show_battery_history(self):
+        """Open the battery chart, or bring it to the front if it is already open."""
+        self.battery_chart.show()
+        self.battery_chart.raise_()
+        self.battery_chart.activateWindow()
 
     # ---------- MQTT events (run in the GUI thread thanks to the signals) ----------
 

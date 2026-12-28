@@ -11,7 +11,8 @@
 # not be shared between threads.
 
 import sqlite3
-from datetime import datetime
+from contextlib import closing
+from datetime import datetime, timedelta
 from mqtt_init import db_name
 
 create_tables_sql = [
@@ -27,13 +28,19 @@ create_tables_sql = [
         shelter_id  TEXT,
         level       TEXT NOT NULL,
         message     TEXT NOT NULL
-    );"""
+    );""",
+    # Keeps the battery history query fast when the table has many readings
+    """CREATE INDEX IF NOT EXISTS battery_readings_by_time
+        ON battery_readings (shelter_id, timestamp);"""
 ]
+
+
+time_format = "%Y-%m-%d %H:%M:%S"
 
 
 def timestamp():
     """Current time as text, e.g. 2027-01-10 14:03:22"""
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now().strftime(time_format)
 
 
 def create_connection(db_file=db_name):
@@ -73,6 +80,16 @@ def get_last_battery_readings(count=10, db_file=db_name):
     rows = conn.execute("SELECT * FROM battery_readings ORDER BY id DESC LIMIT ?", (count,)).fetchall()
     conn.close()
     return rows
+
+
+def get_battery_history(shelter_id, minutes=30, db_file=db_name):
+    """Return the recent readings of one shelter as (timestamp, voltage) rows, oldest first."""
+    start = (datetime.now() - timedelta(minutes=minutes)).strftime(time_format)
+    with closing(create_connection(db_file)) as conn:
+        # The date is saved year first, so comparing the text also compares the time
+        return conn.execute("SELECT timestamp, voltage FROM battery_readings "
+                            "WHERE shelter_id = ? AND timestamp >= ? ORDER BY id",
+                            (shelter_id, start)).fetchall()
 
 
 def get_last_events(count=10, db_file=db_name):

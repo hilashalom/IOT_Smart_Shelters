@@ -4,6 +4,7 @@
 # Run: python test_database.py
 
 import os
+from datetime import datetime, timedelta
 import database
 
 test_db = "test_smart_shelter.db"
@@ -30,5 +31,20 @@ for row in events:
 
 ok = (len(readings) == 2 and readings[0][1] == "shelter_02" and readings[0][3] == 11.3
       and len(events) == 2 and events[0][3] == "ALARM" and events[1][4] == "Shelter unlocked")
+
+# Battery history: one shelter only, oldest first, without readings from before the time limit
+old_time = (datetime.now() - timedelta(minutes=45)).strftime(database.time_format)
+conn = database.create_connection(test_db)
+conn.execute("INSERT INTO battery_readings (shelter_id, timestamp, voltage) VALUES (?, ?, ?)",
+             ("shelter_01", old_time, 12.6))
+conn.commit()
+conn.close()
+database.add_battery_reading("shelter_01", 12.5, test_db)
+
+last_30_minutes = [voltage for time_text, voltage in database.get_battery_history("shelter_01", 30, test_db)]
+last_hour = [voltage for time_text, voltage in database.get_battery_history("shelter_01", 60, test_db)]
+print("Battery history of shelter_01, last 30 minutes:", last_30_minutes)
+ok = ok and last_30_minutes == [12.55, 12.5] and len(last_hour) == 3
+
 os.remove(test_db)
 print("TEST PASSED: database works" if ok else "TEST FAILED")
