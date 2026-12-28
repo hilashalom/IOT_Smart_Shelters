@@ -65,6 +65,10 @@ class ConnectionDock(QDockWidget):
         # Report the current status so the Manager and GUI know it
         self.publish_status()
 
+    def on_disconnected(self):
+        self.eConnectbtn.setText("Disconnected")
+        self.eConnectbtn.setStyleSheet("background-color: red; color: white")
+
     def on_command(self, topic, data):
         command = data.get("command")
         if command == "LOCK":
@@ -85,6 +89,7 @@ class ConnectionDock(QDockWidget):
 class MainWindow(QMainWindow):
     # Signals used to update the window safely from the MQTT thread
     connected_signal = pyqtSignal()
+    disconnected_signal = pyqtSignal()
     message_signal = pyqtSignal(str, dict)
 
     def __init__(self, shelter_id, parent=None):
@@ -99,8 +104,10 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.TopDockWidgetArea, self.connectionDock)
 
         self.connected_signal.connect(self.connectionDock.on_connected)
+        self.disconnected_signal.connect(self.connectionDock.on_disconnected)
         self.message_signal.connect(self.connectionDock.on_command)
         self.mc.on_connected_to_form = self.connected_signal.emit
+        self.mc.on_disconnected_to_form = self.disconnected_signal.emit
         self.mc.on_message_to_form = self.message_signal.emit
         self.mc.subscribe_to(lock_cmd_topic(shelter_id))
         self.mc.connect_to()

@@ -58,10 +58,15 @@ class ConnectionDock(QDockWidget):
         self.eConnectbtn.setText("Connected")
         self.eConnectbtn.setStyleSheet("background-color: green")
 
+    def on_disconnected(self):
+        self.eConnectbtn.setText("Disconnected")
+        self.eConnectbtn.setStyleSheet("background-color: red; color: white")
+
 
 class MainWindow(QMainWindow):
-    # Signal used to update the window safely from the MQTT thread
+    # Signals used to update the window safely from the MQTT thread
     connected_signal = pyqtSignal()
+    disconnected_signal = pyqtSignal()
 
     def __init__(self, shelter_id, parent=None):
         QMainWindow.__init__(self, parent)
@@ -80,7 +85,9 @@ class MainWindow(QMainWindow):
         self.connectionDock.Voltage.setText(str(self.voltage))
 
         self.connected_signal.connect(self.connectionDock.on_connected)
+        self.disconnected_signal.connect(self.connectionDock.on_disconnected)
         self.mc.on_connected_to_form = self.connected_signal.emit
+        self.mc.on_disconnected_to_form = self.disconnected_signal.emit
         self.mc.connect_to()
 
         # Timer: publish a new measurement every 5 seconds (as in DHT.py)

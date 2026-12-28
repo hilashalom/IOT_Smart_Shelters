@@ -6,6 +6,8 @@
 #   2. Connects automatically when the window opens.
 #   3. Each press toggles the emergency state and publishes JSON:
 #      {"event": "EMERGENCY"}  or  {"event": "CLEAR"}
+#   4. If the connection is lost and comes back during an emergency, EMERGENCY
+#      is repeated until the button is pressed again.
 #
 # Run: python BUTTON.py
 
@@ -15,6 +17,8 @@ from PyQt5.QtCore import *
 from mqtt_init import emergency_topic
 from mqtt_client import Mqtt_client
 
+repeat_rate = 5000  # in msec
+
 
 class ConnectionDock(QDockWidget):
 
@@ -22,6 +26,9 @@ class ConnectionDock(QDockWidget):
         QDockWidget.__init__(self)
         self.mc = mc
         self.emergency = False     # current state of the button
+
+        self.repeat_timer = QTimer(self)
+        self.repeat_timer.timeout.connect(self.send_emergency)
 
         self.eConnectbtn = QPushButton("Connecting...", self)
         self.eConnectbtn.setStyleSheet("background-color: gray")
@@ -50,6 +57,17 @@ class ConnectionDock(QDockWidget):
     def on_connected(self):
         self.eConnectbtn.setText("Connected")
         self.eConnectbtn.setStyleSheet("background-color: green")
+        if self.emergency:
+            # The Manager may connect again later than the button and miss the siren,
+            # so repeat it. The Manager ignores it if it already knows.
+            self.repeat_timer.start(repeat_rate)
+
+    def on_disconnected(self):
+        self.eConnectbtn.setText("Disconnected")
+        self.eConnectbtn.setStyleSheet("background-color: red; color: white")
+
+    def send_emergency(self):
+        self.mc.publish_json(emergency_topic, {"event": "EMERGENCY"})
 
     def push_button_click(self):
         if not self.mc.connected:
@@ -60,11 +78,12 @@ class ConnectionDock(QDockWidget):
         # an emergency that was never sent.
         self.emergency = not self.emergency
         if self.emergency:
-            self.mc.publish_json(emergency_topic, {"event": "EMERGENCY"})
+            self.send_emergency()
             self.eState.setText("EMERGENCY")
             self.ePushtbtn.setText("PUSH BUTTON - END EMERGENCY")
             self.ePushtbtn.setStyleSheet("background-color: green; color: white; font-weight: bold")
         else:
+            self.repeat_timer.stop()
             self.mc.publish_json(emergency_topic, {"event": "CLEAR"})
             self.eState.setText("NORMAL")
             self.ePushtbtn.setText("PUSH BUTTON - START EMERGENCY")
@@ -72,8 +91,9 @@ class ConnectionDock(QDockWidget):
 
 
 class MainWindow(QMainWindow):
-    # Signal used to update the window safely from the MQTT thread
+    # Signals used to update the window safely from the MQTT thread
     connected_signal = pyqtSignal()
+    disconnected_signal = pyqtSignal()
 
     def __init__(self, parent=None):
         QMainWindow.__init__(self, parent)
@@ -84,7 +104,9 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.TopDockWidgetArea, self.connectionDock)
 
         self.connected_signal.connect(self.connectionDock.on_connected)
+        self.disconnected_signal.connect(self.connectionDock.on_disconnected)
         self.mc.on_connected_to_form = self.connected_signal.emit
+        self.mc.on_disconnected_to_form = self.disconnected_signal.emit
         self.mc.connect_to()
 
 

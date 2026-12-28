@@ -42,6 +42,7 @@ COL_SHELTER, COL_LOCK, COL_VOLTAGE, COL_BATTERY, COL_LOCK_BTN, COL_UNLOCK_BTN = 
 class MainWindow(QMainWindow):
     # Signals used to update the window safely from the MQTT thread
     connected_signal = pyqtSignal()
+    disconnected_signal = pyqtSignal()
     message_signal = pyqtSignal(str, dict)
 
     def __init__(self, parent=None):
@@ -120,8 +121,10 @@ class MainWindow(QMainWindow):
 
         # ---- MQTT ----
         self.connected_signal.connect(self.on_connected)
+        self.disconnected_signal.connect(self.on_disconnected)
         self.message_signal.connect(self.on_message)
         self.mc.on_connected_to_form = self.connected_signal.emit
+        self.mc.on_disconnected_to_form = self.disconnected_signal.emit
         self.mc.on_message_to_form = self.message_signal.emit
         self.mc.subscribe_to(emergency_topic)
         self.mc.subscribe_to(events_topic)
@@ -197,6 +200,10 @@ class MainWindow(QMainWindow):
     def on_connected(self):
         self.eConnection.setText("Connected")
         self.eConnection.setStyleSheet("color: green; font-weight: bold")
+
+    def on_disconnected(self):
+        self.eConnection.setText("Disconnected")
+        self.eConnection.setStyleSheet("color: red; font-weight: bold")
 
     def on_message(self, topic, data):
         if topic == emergency_topic:

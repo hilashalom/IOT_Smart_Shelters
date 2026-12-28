@@ -8,6 +8,7 @@
 import io
 import os
 import random
+import socket
 import sys
 import threading
 import time
@@ -25,6 +26,7 @@ mqtt_init.db_name = "test_system.db"
 import database
 import data_manager
 import main_gui
+import mqtt_client
 import BATTERY
 import BUTTON
 import RELAY
@@ -96,6 +98,11 @@ def click(text):
     [button for button in gui.findChildren(QPushButton) if button.text() == text][0].click()
 
 
+def connection_labels():
+    return [gui.eConnection.text()] + [window.connectionDock.eConnectbtn.text()
+                                       for window in [button] + relays + batteries]
+
+
 def set_voltage(battery, voltage):
     battery.connectionDock.eSetValue.setText(voltage)
     battery.connectionDock.eSetBtn.click()
@@ -133,7 +140,16 @@ for voltage, level, message in (("11.2", "LOW", "Battery low"),
           wait_for(lambda: gui_column(main_gui.COL_BATTERY)[1] == level
                    and message in gui.eLog.toPlainText()))
 
-# 4. Emergency. A message that is not a JSON object comes first and must not stop anything.
+# 4. The connection is lost and comes back. The next steps check that everything still works.
+for window in windows:
+    window.mc.client.socket().shutdown(socket.SHUT_RDWR)
+check("connection lost -> every window shows Disconnected",
+      wait_for(lambda: set(connection_labels()) == {"Disconnected"}))
+check("connection back -> every window shows Connected",
+      wait_for(lambda: set(connection_labels()) == {"Connected"}, 30))
+wait_for(lambda: False, 1)      # give the subscriptions time to be registered
+
+# 5. Emergency. A message that is not a JSON object comes first and must not stop anything.
 button.mc.publish_json(mqtt_init.emergency_topic, 5)
 button.connectionDock.ePushtbtn.click()
 check("EMERGENCY -> both shelters open", wait_for(lambda: locks() == ["UNLOCKED", "UNLOCKED"]))
@@ -148,7 +164,7 @@ second_gui = open_window(main_gui.MainWindow())
 check("a GUI opened during the emergency -> shows EMERGENCY",
       second_gui.eSystemStatus.text() == "EMERGENCY")
 
-# 5. End of the emergency
+# 6. End of the emergency
 button.connectionDock.ePushtbtn.click()
 check("CLEAR -> system status NORMAL, the shelters stay open",
       wait_for(lambda: gui.eSystemStatus.text() == "NORMAL"
@@ -158,11 +174,25 @@ click("Lock All")
 check("GUI Lock All after the emergency -> both locked",
       wait_for(lambda: locks() == ["LOCKED", "LOCKED"]))
 
-# 6. Database
+# 7. The siren message is lost: the button is in emergency, but nobody received it
+button.connectionDock.emergency = True
+button.mc.client.socket().shutdown(socket.SHUT_RDWR)
+check("siren message lost with the connection -> sent again, both shelters open",
+      wait_for(lambda: locks() == ["UNLOCKED", "UNLOCKED"], 20))
+
+# 8. Database
 levels = [row[3] for row in database.get_last_events(100)]
 voltages = [voltage for time_text, voltage in database.get_battery_history("shelter_02")]
 check("INFO, WARNING and ALARM events are saved", {"INFO", "WARNING", "ALARM"} <= set(levels))
 check("the critical battery reading and the recovery are saved",
       voltages != [] and min(voltages) < mqtt_init.battery_critical_voltage < voltages[-1])
+
+# 9. A program that starts without a connection
+mqtt_client.broker_host, mqtt_client.broker_port = "127.0.0.1", 1      # no broker is there
+offline_button = BUTTON.MainWindow()
+windows.append(offline_button)
+check("start without a connection -> the window opens and keeps trying",
+      wait_for(lambda: "can't reach the broker" in programs_output.getvalue())
+      and offline_button.connectionDock.eConnectbtn.text() == "Connecting...")
 
 finish()

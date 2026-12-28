@@ -8,11 +8,17 @@
 #   3. publish_json() sends a Python dict as a JSON text.
 #   4. The setters / getters that the project does not use were removed.
 #   5. Messages that are not a JSON object are ignored.
+#   6. The owner is told when the connection is lost, and a program that starts
+#      without a connection keeps trying instead of stopping with an error.
 
 import json
 import random
 import paho.mqtt.client as mqtt
 from mqtt_init import broker_host, broker_port, username, password
+
+# In seconds. The defaults of paho (60 and 120) are too slow for an emergency system.
+keepalive = 15              # a dead connection is noticed after 15-30 seconds
+max_reconnect_delay = 5     # the longest wait between two attempts to connect
 
 
 class Mqtt_client():
@@ -24,6 +30,7 @@ class Mqtt_client():
         self.topics_to_subscribe = []
         # Functions that the owner of this object can set:
         self.on_connected_to_form = None   # called after a successful connection
+        self.on_disconnected_to_form = None  # called when the connection is lost
         self.on_message_to_form = None     # called with (topic, data) for every message
         # Init paho mqtt client class (paho-mqtt 2.x, callback API version 1 as in the course)
         self.client = mqtt.Client(
@@ -33,7 +40,9 @@ class Mqtt_client():
             )
         self.client.on_connect = self.on_connect
         self.client.on_disconnect = self.on_disconnect
+        self.client.on_connect_fail = self.on_connect_fail
         self.client.on_message = self.on_message
+        self.client.reconnect_delay_set(max_delay=max_reconnect_delay)
         if username != "":
             self.client.username_pw_set(username, password)
 
@@ -52,6 +61,11 @@ class Mqtt_client():
     def on_disconnect(self, client, userdata, rc=0):
         self.connected = False
         print(self.clientname, "disconnected, result code", rc)
+        if self.on_disconnected_to_form:
+            self.on_disconnected_to_form()
+
+    def on_connect_fail(self, client, userdata):
+        print(self.clientname, "can't reach the broker, trying again")
 
     def on_message(self, client, userdata, msg):
         text = msg.payload.decode("utf-8", "ignore")
@@ -70,9 +84,10 @@ class Mqtt_client():
 
     def connect_to(self):
         print("Connecting to broker", broker_host)
-        self.client.connect(broker_host, broker_port)
-        # loop_start() runs the network loop in a background thread.
-        # It also reconnects automatically if the connection is lost.
+        # connect_async() only saves the address, so it does not fail without internet
+        self.client.connect_async(broker_host, broker_port, keepalive)
+        # loop_start() runs the network loop in a background thread. It connects,
+        # and tries again if there is no connection or if the connection is lost.
         self.client.loop_start()
 
     def disconnect_from(self):
