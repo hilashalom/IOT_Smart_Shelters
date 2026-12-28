@@ -174,20 +174,38 @@ click("Lock All")
 check("GUI Lock All after the emergency -> both locked",
       wait_for(lambda: locks() == ["LOCKED", "LOCKED"]))
 
-# 7. The siren message is lost: the button is in emergency, but nobody received it
-button.connectionDock.emergency = True
-button.mc.client.socket().shutdown(socket.SHUT_RDWR)
-check("siren message lost with the connection -> sent again, both shelters open",
-      wait_for(lambda: locks() == ["UNLOCKED", "UNLOCKED"], 20))
+# 7. The GUI is disconnected when an emergency starts
+gui.mc.disconnect_from()
+button.connectionDock.ePushtbtn.click()
+wait_for(lambda: locks() == ["UNLOCKED", "UNLOCKED"])
+gui.mc.connect_to()
+check("the GUI connects again during the emergency -> shows EMERGENCY",
+      wait_for(lambda: gui.eConnection.text() == "Connected"
+               and gui.eSystemStatus.text() == "EMERGENCY"))
+button.connectionDock.ePushtbtn.click()
+wait_for(lambda: gui.eSystemStatus.text() == "NORMAL")
+wait_for(lambda: False, 1)      # give the subscriptions time to be registered
+click("Lock All")
+wait_for(lambda: locks() == ["LOCKED", "LOCKED"])
 
-# 8. Database
+# 8. The siren message does not reach the Manager
+real_publish = button.mc.publish_json
+button.mc.publish_json = lambda topic, data: None       # the message is lost
+button.connectionDock.ePushtbtn.click()
+button.mc.publish_json = real_publish
+check("the siren message is lost -> sent again, both shelters open",
+      wait_for(lambda: locks() == ["UNLOCKED", "UNLOCKED"]))
+check("the Manager confirms the emergency -> the button stops repeating",
+      wait_for(lambda: not button.connectionDock.repeat_timer.isActive()))
+
+# 9. Database
 levels = [row[3] for row in database.get_last_events(100)]
 voltages = [voltage for time_text, voltage in database.get_battery_history("shelter_02")]
 check("INFO, WARNING and ALARM events are saved", {"INFO", "WARNING", "ALARM"} <= set(levels))
 check("the critical battery reading and the recovery are saved",
       voltages != [] and min(voltages) < mqtt_init.battery_critical_voltage < voltages[-1])
 
-# 9. A program that starts without a connection
+# 10. A program that starts without a connection
 mqtt_client.broker_host, mqtt_client.broker_port = "127.0.0.1", 1      # no broker is there
 offline_button = BUTTON.MainWindow()
 windows.append(offline_button)

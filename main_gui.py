@@ -54,8 +54,7 @@ class MainWindow(QMainWindow):
         # ---- status line ----
         self.eConnection = QLabel("Connecting...")
         self.eSystemStatus = QLabel()
-        # The emergency may have started before this window was opened
-        self.show_system_status("EMERGENCY" if emergency_in_database() else "NORMAL")
+        self.load_system_status()
 
         # ---- shelters table ----
         self.table = QTableWidget(len(shelters), 6)
@@ -141,6 +140,10 @@ class MainWindow(QMainWindow):
             item.setForeground(QColor(color))
         self.table.setItem(row, col, item)
 
+    def load_system_status(self):
+        # An emergency may have started or ended while this window was closed or disconnected
+        self.show_system_status("EMERGENCY" if emergency_in_database() else "NORMAL")
+
     def show_system_status(self, status):
         self.eSystemStatus.setText(status)
         if status == "EMERGENCY":
@@ -200,6 +203,9 @@ class MainWindow(QMainWindow):
     def on_connected(self):
         self.eConnection.setText("Connected")
         self.eConnection.setStyleSheet("color: green; font-weight: bold")
+        # Wait for the subscriptions to start working. An emergency from before that is
+        # already saved by then, and a later one arrives as a message.
+        QTimer.singleShot(2000, self.load_system_status)
 
     def on_disconnected(self):
         self.eConnection.setText("Disconnected")

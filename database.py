@@ -51,11 +51,10 @@ def create_connection(db_file=db_name):
 
 def init_db(db_file=db_name):
     """Create the tables if they do not exist yet."""
-    conn = create_connection(db_file)
-    for sql in create_tables_sql:
-        conn.execute(sql)
-    conn.commit()
-    conn.close()
+    with closing(create_connection(db_file)) as conn:
+        for sql in create_tables_sql:
+            conn.execute(sql)
+        conn.commit()
 
 
 def add_battery_reading(shelter_id, voltage, db_file=db_name):

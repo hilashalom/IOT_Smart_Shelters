@@ -19,7 +19,7 @@ base_topic = "smart_shelter/6518"
 
 emergency_topic = base_topic + "/emergency/event"   # BUTTON  -> Manager
 control_topic = base_topic + "/control/request"     # GUI     -> Manager
-events_topic = base_topic + "/events"               # Manager -> GUI
+events_topic = base_topic + "/events"               # Manager -> GUI, BUTTON
 all_topics = base_topic + "/#"                      # everything in the project
 
 

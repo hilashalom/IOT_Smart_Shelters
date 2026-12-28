@@ -166,6 +166,14 @@ mc.sent = []
 DataManager(mc, test_db).on_connected()
 check("restart after the emergency ended -> no commands", mc.sent == [])
 
+# 10. The Manager starts with a damaged database
+with open(test_db, "w") as file:
+    file.write("This is not a database")
+manager = DataManager(mc, test_db)
+sent = receive(emergency_topic, {"event": "EMERGENCY"})
+check("EMERGENCY with a damaged database -> UNLOCK to both",
+      commands(sent) == [("shelter_01", "UNLOCK"), ("shelter_02", "UNLOCK")])
+
 os.remove(test_db)
 print()
 print(results.count(True), "of", len(results), "checks passed")

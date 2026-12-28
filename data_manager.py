@@ -8,7 +8,7 @@
 #   1. Saves every battery reading and every event to SQLite (database.py).
 #   2. Decides which command to send to the locks (the GUI never sends
 #      commands to the locks directly, it only sends requests to the Manager).
-#   3. Publishes INFO / WARNING / ALARM events for the Main GUI.
+#   3. Publishes INFO / WARNING / ALARM events for the Main GUI and the BUTTON.
 #
 # Rules:
 #   EMERGENCY                    -> ALARM + UNLOCK to all locks
@@ -22,8 +22,8 @@
 #   impossible battery voltage   -> ignored, not saved
 #
 # Database errors:
-#   - An error while saving is printed and does not stop the Manager, so the
-#     shelters are unlocked in an emergency even if the event can't be saved.
+#   - An error while opening or saving is printed and does not stop the Manager, so
+#     the shelters are unlocked in an emergency even if the event can't be saved.
 #
 # Restart during an emergency:
 #   - The Manager finds the emergency in the saved events and unlocks the shelters
@@ -74,6 +74,10 @@ class DataManager():
     def __init__(self, mc, db_file=db_name):
         self.mc = mc
         self.db_file = db_file
+        try:
+            database.init_db(db_file)
+        except sqlite3.Error as e:
+            print("Can't open the database:", e)
         # The state of the system, kept in memory
         self.emergency = emergency_in_database(db_file)
         self.lock_status = {}      # shelter_id -> "LOCKED" / "UNLOCKED"
@@ -201,7 +205,6 @@ class DataManager():
 
 
 def main():
-    database.init_db()
     mc = Mqtt_client("Manager")
     manager = DataManager(mc)
     mc.on_connected_to_form = manager.on_connected
