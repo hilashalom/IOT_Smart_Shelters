@@ -46,6 +46,20 @@ shelters = ["shelter_01", "shelter_02"]
 battery_full_voltage = 12.6     # starting voltage of the emulator
 battery_low_voltage = 11.5      # below this -> WARNING
 battery_critical_voltage = 10.5 # below this -> ALARM (lock may fail to unlock)
+battery_max_voltage = 16.0      # above this -> sensor error, the reading is ignored
+
+
+def parse_voltage(value):
+    """Return the value as a float, or None if it is not a possible battery voltage."""
+    try:
+        voltage = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    # float() also accepts "nan" and "inf", but they never pass this comparison
+    if 0 <= voltage <= battery_max_voltage:
+        return voltage
+    return None
+
 
 # ---------------- Database ----------------
 db_name = "smart_shelter.db"

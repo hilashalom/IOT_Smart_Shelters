@@ -19,6 +19,7 @@
 #   GUI LOCK (normal mode)       -> LOCK
 #   GUI LOCK during an emergency -> rejected, WARNING
 #   battery level changed        -> LOW: WARNING, CRITICAL: ALARM, back to NORMAL: INFO
+#   impossible battery voltage   -> ignored, not saved
 #
 # Duplicates and loops:
 #   - A repeated EMERGENCY / CLEAR, lock status or battery level is ignored,
@@ -32,7 +33,8 @@ import time
 import database
 from mqtt_init import (emergency_topic, control_topic, events_topic, shelters,
                        lock_cmd_topic, lock_sts_topic, battery_sts_topic,
-                       battery_low_voltage, battery_critical_voltage, db_name)
+                       battery_low_voltage, battery_critical_voltage, db_name,
+                       parse_voltage)
 from mqtt_client import Mqtt_client
 
 
@@ -140,9 +142,8 @@ class DataManager():
             self.send_command(shelter_id, action)
 
     def handle_battery(self, shelter_id, data):
-        try:
-            voltage = float(data.get("voltage"))
-        except (TypeError, ValueError):
+        voltage = parse_voltage(data.get("voltage"))
+        if voltage is None:
             print("Bad battery value ignored:", data)
             return
         database.add_battery_reading(shelter_id, voltage, self.db_file)

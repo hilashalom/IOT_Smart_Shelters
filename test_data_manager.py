@@ -5,8 +5,10 @@
 # Run: python test_data_manager.py
 
 import os
+from types import SimpleNamespace
 import database
 from data_manager import DataManager
+from mqtt_client import Mqtt_client
 from mqtt_init import (emergency_topic, control_topic, events_topic,
                        lock_cmd_topic, lock_sts_topic, battery_sts_topic)
 
@@ -109,8 +111,22 @@ sent = receive(battery_sts_topic("shelter_01"), {"voltage": 12.6})
 check("back to NORMAL -> INFO", [e[0] for e in events(sent)] == ["INFO"])
 sent = receive(battery_sts_topic("shelter_01"), {"voltage": "abc"})
 check("bad voltage -> ignored", sent == [])
+for voltage in (float("nan"), float("inf"), -5, 999, 10 ** 400, None):
+    sent = receive(battery_sts_topic("shelter_01"), {"voltage": voltage})
+    check("impossible voltage " + str(voltage)[:10] + " -> ignored", sent == [])
 
-# 6. Database
+# 6. Messages that are not a JSON object must not reach the Manager.
+# The real client is used here, but it never connects to the broker.
+client = Mqtt_client("Test")
+received = []
+client.on_message_to_form = lambda topic, data: received.append(data)
+for payload in (b"5", b"null", b'"text"', b"[1, 2]", b"", b"not json", b"[" * 200000):
+    client.on_message(None, None, SimpleNamespace(topic=emergency_topic, payload=payload))
+check("messages that are not a JSON object -> ignored", received == [])
+client.on_message(None, None, SimpleNamespace(topic=emergency_topic, payload=b'{"event": "EMERGENCY"}'))
+check("a good message after them -> received", received == [{"event": "EMERGENCY"}])
+
+# 7. Database
 readings = database.get_last_battery_readings(100, test_db)
 saved_events = database.get_last_events(100, test_db)
 check("6 battery readings saved in the DB", len(readings) == 6)

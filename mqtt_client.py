@@ -7,6 +7,7 @@
 #      after the client reconnects to the broker.
 #   3. publish_json() sends a Python dict as a JSON text.
 #   4. The setters / getters that the project does not use were removed.
+#   5. Messages that are not a JSON object are ignored.
 
 import json
 import random
@@ -56,8 +57,12 @@ class Mqtt_client():
         text = msg.payload.decode("utf-8", "ignore")
         try:
             data = json.loads(text)
-        except ValueError:
-            print("Ignored a message that is not JSON:", msg.topic, text)
+        except (ValueError, RecursionError):
+            data = None
+        # Anyone can publish to the public broker. An error in this callback stops
+        # the MQTT thread, and the program receives no more messages.
+        if not isinstance(data, dict):
+            print("Ignored a message that is not a JSON object:", msg.topic, text[:100])
             return
         print("message from:", msg.topic, data)
         if self.on_message_to_form:

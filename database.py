@@ -57,21 +57,21 @@ def init_db(db_file=db_name):
 
 
 def add_battery_reading(shelter_id, voltage, db_file=db_name):
-    conn = create_connection(db_file)
-    # The ? placeholders let sqlite3 insert the values safely
-    conn.execute("INSERT INTO battery_readings (shelter_id, timestamp, voltage) VALUES (?, ?, ?)",
-                 (shelter_id, timestamp(), voltage))
-    conn.commit()
-    conn.close()
+    # closing() closes the connection even after an error. Otherwise the
+    # unfinished write could keep the database locked.
+    with closing(create_connection(db_file)) as conn:
+        # The ? placeholders let sqlite3 insert the values safely
+        conn.execute("INSERT INTO battery_readings (shelter_id, timestamp, voltage) VALUES (?, ?, ?)",
+                     (shelter_id, timestamp(), voltage))
+        conn.commit()
 
 
 def add_event(level, shelter_id, message, db_file=db_name):
     """level is INFO, WARNING or ALARM. shelter_id may be '' for system-wide events."""
-    conn = create_connection(db_file)
-    conn.execute("INSERT INTO events (timestamp, shelter_id, level, message) VALUES (?, ?, ?, ?)",
-                 (timestamp(), shelter_id, level, message))
-    conn.commit()
-    conn.close()
+    with closing(create_connection(db_file)) as conn:
+        conn.execute("INSERT INTO events (timestamp, shelter_id, level, message) VALUES (?, ?, ?, ?)",
+                     (timestamp(), shelter_id, level, message))
+        conn.commit()
 
 
 def get_last_battery_readings(count=10, db_file=db_name):

@@ -4,6 +4,7 @@
 # Run: python test_database.py
 
 import os
+import sqlite3
 from datetime import datetime, timedelta
 import database
 
@@ -45,6 +46,14 @@ last_30_minutes = [voltage for time_text, voltage in database.get_battery_histor
 last_hour = [voltage for time_text, voltage in database.get_battery_history("shelter_01", 60, test_db)]
 print("Battery history of shelter_01, last 30 minutes:", last_30_minutes)
 ok = ok and last_30_minutes == [12.55, 12.5] and len(last_hour) == 3
+
+# A failed write must not lock the database for the next one
+try:
+    database.add_battery_reading("shelter_01", None, test_db)
+    ok = False                      # the table does not accept an empty voltage
+except sqlite3.IntegrityError:
+    database.add_battery_reading("shelter_01", 12.4, test_db)
+ok = ok and database.get_last_battery_readings(1, test_db)[0][3] == 12.4
 
 os.remove(test_db)
 print("TEST PASSED: database works" if ok else "TEST FAILED")

@@ -16,7 +16,8 @@ import random
 from PyQt5 import QtCore
 from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
-from mqtt_init import battery_sts_topic, battery_full_voltage
+from mqtt_init import (battery_sts_topic, battery_full_voltage, battery_max_voltage,
+                       parse_voltage)
 from mqtt_client import Mqtt_client
 
 update_rate = 5000  # in msec, same as DHT.py
@@ -93,11 +94,11 @@ class MainWindow(QMainWindow):
         self.publish_voltage()
 
     def set_voltage(self):
-        try:
-            self.voltage = float(self.connectionDock.eSetValue.text())
-        except ValueError:
-            print("Please enter a number, for example 11.2")
+        voltage = parse_voltage(self.connectionDock.eSetValue.text())
+        if voltage is None:
+            print("Please enter a number from 0 to", battery_max_voltage, "- for example 11.2")
             return
+        self.voltage = voltage
         self.publish_voltage()
 
     def publish_voltage(self):

@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
 from PyQt5.QtGui import QColor
 from mqtt_init import (emergency_topic, control_topic, events_topic, shelters,
-                       lock_sts_topic, battery_sts_topic)
+                       lock_sts_topic, battery_sts_topic, parse_voltage)
 from mqtt_client import Mqtt_client
 from data_manager import battery_level
 from battery_chart import BatteryChart
@@ -210,9 +210,8 @@ class MainWindow(QMainWindow):
                     if status in ("LOCKED", "UNLOCKED"):
                         self.set_cell(row, COL_LOCK, status, lock_colors[status])
                 elif topic == battery_sts_topic(shelter_id):
-                    try:
-                        voltage = float(data.get("voltage"))
-                    except (TypeError, ValueError):
+                    voltage = parse_voltage(data.get("voltage"))
+                    if voltage is None:
                         return
                     level = battery_level(voltage)
                     self.set_cell(row, COL_VOLTAGE, str(voltage))
