@@ -17,9 +17,11 @@ class FakeMqttClient():
     """Remembers the published messages instead of sending them."""
 
     def __init__(self):
+        """Start with an empty list of sent messages."""
         self.sent = []
 
     def publish_json(self, topic, data, qos=1):
+        """Save the message instead of sending it to the broker."""
         self.sent.append((topic, data))
 
 
@@ -41,14 +43,17 @@ def receive(topic, data):
 
 
 def commands(sent):
+    """Return the lock commands from the sent messages as (shelter_id, command) pairs."""
     return [(t.split("/")[2], d["command"]) for t, d in sent if t.endswith("/lock/cmd")]
 
 
 def events(sent):
+    """Return the events from the sent messages as (level, shelter_id, message)."""
     return [(d["level"], d["shelter_id"], d["message"]) for t, d in sent if t == events_topic]
 
 
 def check(name, condition):
+    """Save the result of one check and print PASS or FAIL."""
     results.append(condition)
     print("PASS" if condition else "FAIL", "-", name)
 

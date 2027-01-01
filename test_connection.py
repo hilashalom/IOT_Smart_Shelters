@@ -12,6 +12,7 @@ received = []
 
 
 def on_message(topic, data):
+    """Save every message that comes back from the broker."""
     received.append(data)
 
 
