@@ -140,3 +140,14 @@ Emergency:
 python -c "import database; [print(r) for r in database.get_last_events(20)]"
 python -c "import database; [print(r) for r in database.get_last_battery_readings(5)]"
 ```
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| start_all.bat is not recognized | In PowerShell write .\start_all.bat, from the project folder. |
+| Every event appears twice | Windows from an old run are still open, so two Data Managers run. Close all windows and start again. |
+| A lock shows Unknown | The GUI did not get a report from the RELAY yet. Wait a few seconds, or close all windows and run start_all.bat again. |
+| Lock / Unlock buttons do nothing | Check that the Data Manager window is open and connected. |
+| No Connected / test_connection.py fails | Check the internet connection. Some networks block port 1883; try a home network or a phone hotspot. |
+| No module named 'pyqtgraph' (or PyQt5, paho) | Run pip install -r requirements.txt in the project folder. |
