@@ -8,6 +8,8 @@
 #      {"event": "EMERGENCY"}  or  {"event": "CLEAR"}
 #   4. EMERGENCY is repeated until the Manager confirms it with an ALARM event.
 #      The broker does not keep the message for a Manager that is not connected.
+#   5. After connecting, the button reads the saved events (like the Main GUI), so
+#      it shows EMERGENCY if the system was closed during an emergency.
 #
 # Run: python BUTTON.py
 
@@ -16,6 +18,7 @@ from PyQt5.QtWidgets import *
 from PyQt5.QtCore import *
 from mqtt_init import emergency_topic, events_topic
 from mqtt_client import Mqtt_client
+from data_manager import emergency_in_database
 
 repeat_rate = 5000  # in msec
 
@@ -57,6 +60,25 @@ class ConnectionDock(QDockWidget):
     def on_connected(self):
         self.eConnectbtn.setText("Connected")
         self.eConnectbtn.setStyleSheet("background-color: green")
+        # Wait like the Main GUI, so an emergency from before is already saved
+        QTimer.singleShot(2000, self.load_state)
+
+    def load_state(self):
+        # Without this, the first press after such a restart sends EMERGENCY again,
+        # the Manager ignores it, and the button repeats it every 5 seconds
+        if emergency_in_database() and not self.emergency:
+            self.emergency = True
+            self.show_state()
+
+    def show_state(self):
+        if self.emergency:
+            self.eState.setText("EMERGENCY")
+            self.ePushtbtn.setText("PUSH BUTTON - END EMERGENCY")
+            self.ePushtbtn.setStyleSheet("background-color: green; color: white; font-weight: bold")
+        else:
+            self.eState.setText("NORMAL")
+            self.ePushtbtn.setText("PUSH BUTTON - START EMERGENCY")
+            self.ePushtbtn.setStyleSheet("background-color: red; color: white; font-weight: bold")
 
     def on_disconnected(self):
         self.eConnectbtn.setText("Disconnected")
@@ -81,15 +103,10 @@ class ConnectionDock(QDockWidget):
         if self.emergency:
             self.send_emergency()
             self.repeat_timer.start(repeat_rate)
-            self.eState.setText("EMERGENCY")
-            self.ePushtbtn.setText("PUSH BUTTON - END EMERGENCY")
-            self.ePushtbtn.setStyleSheet("background-color: green; color: white; font-weight: bold")
         else:
             self.repeat_timer.stop()
             self.mc.publish_json(emergency_topic, {"event": "CLEAR"})
-            self.eState.setText("NORMAL")
-            self.ePushtbtn.setText("PUSH BUTTON - START EMERGENCY")
-            self.ePushtbtn.setStyleSheet("background-color: red; color: white; font-weight: bold")
+        self.show_state()
 
 
 class MainWindow(QMainWindow):
