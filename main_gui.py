@@ -40,12 +40,14 @@ COL_SHELTER, COL_LOCK, COL_VOLTAGE, COL_BATTERY, COL_LOCK_BTN, COL_UNLOCK_BTN = 
 
 
 class MainWindow(QMainWindow):
+    """Main window of the city control center: system status, shelters table and event log."""
     # Signals used to update the window safely from the MQTT thread
     connected_signal = pyqtSignal()
     disconnected_signal = pyqtSignal()
     message_signal = pyqtSignal(str, dict)
 
     def __init__(self, parent=None):
+        """Build the window and connect to the broker."""
         QMainWindow.__init__(self, parent)
         self.setWindowTitle("Smart Shelters - City Control")
         self.setGeometry(900, 100, 700, 600)
@@ -135,6 +137,7 @@ class MainWindow(QMainWindow):
     # ---------- helpers ----------
 
     def set_cell(self, row, col, text, color=None):
+        """Write text into one table cell, with an optional text color."""
         item = QTableWidgetItem(text)
         if color:
             item.setForeground(QColor(color))
@@ -145,6 +148,7 @@ class MainWindow(QMainWindow):
         self.show_system_status("EMERGENCY" if emergency_in_database() else "NORMAL")
 
     def show_system_status(self, status):
+        """Show NORMAL (green) or EMERGENCY (red) at the top of the window."""
         self.eSystemStatus.setText(status)
         if status == "EMERGENCY":
             self.eSystemStatus.setStyleSheet("background-color: red; color: white; font-weight: bold; padding: 4px")
@@ -152,6 +156,7 @@ class MainWindow(QMainWindow):
             self.eSystemStatus.setStyleSheet("background-color: green; color: white; font-weight: bold; padding: 4px")
 
     def add_log(self, level, shelter_id, message):
+        """Add one colored line to the event log: INFO black, WARNING orange, ALARM red."""
         time_now = datetime.now().strftime("%H:%M:%S")
         color = level_colors.get(level, "black")
         self.eLog.append('<span style="color:' + color + '">' + time_now + "  " +
@@ -201,6 +206,7 @@ class MainWindow(QMainWindow):
     # ---------- MQTT events (run in the GUI thread thanks to the signals) ----------
 
     def on_connected(self):
+        """Runs in the GUI thread after the MQTT client has connected."""
         self.eConnection.setText("Connected")
         self.eConnection.setStyleSheet("color: green; font-weight: bold")
         # Wait for the subscriptions to start working. An emergency from before that is
@@ -212,6 +218,7 @@ class MainWindow(QMainWindow):
         self.eConnection.setStyleSheet("color: red; font-weight: bold")
 
     def on_message(self, topic, data):
+        """Runs in the GUI thread for every MQTT message and updates the window."""
         if topic == emergency_topic:
             if data.get("event") == "EMERGENCY":
                 self.show_system_status("EMERGENCY")
