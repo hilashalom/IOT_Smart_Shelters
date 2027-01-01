@@ -151,3 +151,13 @@ python -c "import database; [print(r) for r in database.get_last_battery_reading
 | Lock / Unlock buttons do nothing | Check that the Data Manager window is open and connected. |
 | No Connected / test_connection.py fails | Check the internet connection. Some networks block port 1883; try a home network or a phone hotspot. |
 | No module named 'pyqtgraph' (or PyQt5, paho) | Run pip install -r requirements.txt in the project folder. |
+
+## Screenshots
+
+Main GUI - shelters table, event log and control buttons:
+
+![Main GUI](screenshots/main_gui.png)
+
+DB history window - the last 20 events read from the database:
+
+![DB history](screenshots/db_history.png)
