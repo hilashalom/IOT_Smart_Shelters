@@ -161,7 +161,7 @@ python test_system.py
 `test_battery_chart.py` checks the chart with a separate test database.
 `test_system.py` runs the Data Manager, the Main GUI and all the emulators together (hidden windows,
 own topics and database) against the real broker, repeats the demo scenarios, and also checks a lost
-siren message, a restart during an emergency and a start without a connection. It needs internet.
+connection, a lost siren message, a GUI opened during an emergency and a start without a connection. It needs internet.
 Expected output ends with: `TEST PASSED: the whole system works`
 
 ## Troubleshooting
